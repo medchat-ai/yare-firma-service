@@ -1,0 +1,6 @@
+target/
+*.p12
+*.pfx
+*.log
+.idea/
+.vscode/
