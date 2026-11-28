@@ -25,6 +25,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.itextpdf.io.font.constants.StandardFonts;
 import com.itextpdf.kernel.font.PdfFontFactory;
 import com.itextpdf.kernel.pdf.PdfDocument;
+import com.itextpdf.kernel.pdf.PdfReader;
 import com.itextpdf.kernel.pdf.PdfWriter;
 import com.itextpdf.kernel.pdf.WriterProperties;
 import com.itextpdf.kernel.pdf.canvas.PdfCanvas;
@@ -141,6 +142,65 @@ class SigningControllerTest {
         mvc.perform(post("/sign").header("X-API-Key", API_KEY).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"pdfBase64\":\"AAAA\"}"))
             .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void signWithVisibleQrKeepsSignatureValidAndDrawsQrOnLastPage() throws Exception {
+        String signed = signWithVisible(Map.of("qrContent", "https://yare.example/verify/abc123"));
+
+        mvc.perform(post("/verify").header("X-API-Key", API_KEY).contentType(MediaType.APPLICATION_JSON)
+                .content(JSON.writeValueAsString(Map.of("pdfBase64", signed))))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.allValid").value(true))
+            .andExpect(jsonPath("$.signatures[0].coversWholeDocument").value(true));
+
+        try (PdfDocument document = new PdfDocument(
+            new PdfReader(new java.io.ByteArrayInputStream(Base64.getDecoder().decode(signed))))) {
+            org.junit.jupiter.api.Assertions.assertFalse(
+                document.getPage(1).getResources().getResource(com.itextpdf.kernel.pdf.PdfName.XObject).isEmpty());
+        }
+    }
+
+    @Test
+    void defaultVisibleSignaturePositionIsBottomRightOfPage() {
+        com.itextpdf.kernel.geom.Rectangle a4 = com.itextpdf.kernel.geom.PageSize.A4;
+        com.itextpdf.kernel.geom.Rectangle box = VisibleSignatureStamper.resolveBox(
+            new VisibleSignatureStamper.Spec("https://x.example/v/1", null, null, null, null, null), a4);
+        org.junit.jupiter.api.Assertions.assertEquals(a4.getRight() - 36f, box.getRight(), 0.01f);
+        org.junit.jupiter.api.Assertions.assertEquals(72f, box.getBottom(), 0.01f);
+        org.junit.jupiter.api.Assertions.assertEquals(220f, box.getWidth(), 0.01f);
+        org.junit.jupiter.api.Assertions.assertEquals(90f, box.getHeight(), 0.01f);
+    }
+
+    @Test
+    void invalidVisibleSignatureReturns400() throws Exception {
+        for (Map<String, Object> visible : java.util.List.<Map<String, Object>>of(
+            Map.of("qrContent", "no-es-url"),
+            Map.of("qrContent", "https://yare.example/v/1", "x", 10),
+            Map.of("qrContent", "https://yare.example/v/1", "page", 5),
+            Map.of("qrContent", "https://yare.example/v/1", "x", 500, "y", 800, "width", 220, "height", 90))) {
+            mvc.perform(post("/sign").header("X-API-Key", API_KEY).contentType(MediaType.APPLICATION_JSON)
+                    .content(signBody(visible)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("invalid_request"));
+        }
+    }
+
+    private String signBody(Map<String, Object> visible) throws Exception {
+        return JSON.writeValueAsString(Map.of(
+            "pdfBase64", Base64.getEncoder().encodeToString(pdf()),
+            "p12Base64", Base64.getEncoder().encodeToString(pkcs12(Instant.now().plusSeconds(3600))),
+            "password", new String(PASSWORD),
+            "visibleSignature", visible));
+    }
+
+    private String signWithVisible(Map<String, Object> visible) throws Exception {
+        MvcResult result = mvc.perform(post("/sign").header("X-API-Key", API_KEY)
+                .contentType(MediaType.APPLICATION_JSON).content(signBody(visible)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.signature.integrityValid").value(true))
+            .andReturn();
+        return JSON.readTree(result.getResponse().getContentAsString()).get("signedPdfBase64").asText();
     }
 
     private String signSynthetic() throws Exception {

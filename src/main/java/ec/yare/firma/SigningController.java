@@ -38,7 +38,8 @@ public class SigningController {
         this.properties = properties;
     }
 
-    public record SignRequest(String pdfBase64, String p12Base64, String password) {
+    public record SignRequest(String pdfBase64, String p12Base64, String password,
+                              VisibleSignatureStamper.Spec visibleSignature) {
         // Evita que la clave aparezca en logs si el objeto se imprime.
         @Override
         public String toString() {
@@ -65,7 +66,7 @@ public class SigningController {
         byte[] p12 = decode(request.p12Base64(), "p12Base64");
         char[] password = request.password().toCharArray();
         try {
-            SignResult result = service.sign(pdf, p12, password);
+            SignResult result = service.sign(pdf, p12, password, request.visibleSignature());
             return new SignResponse(Base64.getEncoder().encodeToString(result.signedPdf()), result.signature());
         } finally {
             Arrays.fill(password, '\0');
