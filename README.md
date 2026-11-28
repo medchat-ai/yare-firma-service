@@ -28,6 +28,16 @@ mvn spring-boot:run
 Por defecto escucha solo en `127.0.0.1:8085`. Use `SERVER_ADDRESS` y `PORT` para cambiarlo y
 exponga el servicio únicamente en la red interna, con HTTPS delante (proxy).
 
+### Docker
+
+El `Dockerfile` compila la librería de FirmaEC en una revisión fija (`FIRMADIGITAL_REV`) y el servicio,
+y genera una imagen con usuario sin privilegios y healthcheck sobre `/health`.
+
+```powershell
+docker build -t yare-firma-service .
+docker run --rm -e FIRMA_API_KEY='<clave de 32+ caracteres>' -p 8085:8085 yare-firma-service
+```
+
 ## Endpoints
 
 Todos requieren el encabezado `X-API-Key`, excepto `GET /health`.
