@@ -1,0 +1,53 @@
+name: Deploy firma-service
+
+# push a qa -> entorno QA; push a main -> producción. La API key vive en el secret FIRMA_API_KEY
+# de cada GitHub Environment (qa, production) y se escribe en el .env del servidor al desplegar.
+on:
+  workflow_dispatch:
+  push:
+    branches: [qa, main]
+
+concurrency:
+  group: yare-firma-deploy-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: ${{ github.ref_name == 'main' && 'production' || 'qa' }}
+    env:
+      DEPLOY_ROOT: ${{ github.ref_name == 'main' && '$HOME/yare' || '$HOME/yare-qa' }}
+      DEPLOY_BRANCH: ${{ github.ref_name == 'main' && 'main' || 'qa' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Connect to the server tailnet
+        uses: tailscale/github-action@v4
+        with:
+          authkey: ${{ secrets.TAILSCALE_AUTHKEY }}
+          hostname: gha-yare-firma
+          tags: tag:github-actions
+          ping: 100.96.17.40
+
+      - name: Configure SSH
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ vars.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/known_hosts
+
+      - name: Deploy firma-service
+        env:
+          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ vars.DEPLOY_USER }}
+          FIRMA_API_KEY: ${{ secrets.FIRMA_API_KEY }}
+        run: |
+          # La clave viaja por stdin (primera línea) y el resto de stdin es el script remoto.
+          { printf '%s\n' "$FIRMA_API_KEY"; cat scripts/deploy-remote.sh; } |
+            ssh -o BatchMode=yes -o IdentitiesOnly=yes "$DEPLOY_USER@$DEPLOY_HOST" \
+              "IFS= read -r FIRMA_API_KEY; export FIRMA_API_KEY; bash -s -- \"$DEPLOY_ROOT\" $DEPLOY_BRANCH"

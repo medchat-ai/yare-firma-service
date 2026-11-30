@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [qa, main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+
+      - name: Instalar libreria FirmaEC en el repositorio Maven local
+        run: |
+          git init libreria
+          cd libreria
+          git remote add origin https://minka.gob.ec/mintel/ge/firmaec/firmadigital-libreria.git
+          git fetch --depth 1 origin 014b32719ad9d0ead566e9b007ceffbdefcbe0e0
+          git checkout FETCH_HEAD
+          mvn -B -q install -DskipTests -Dmaven.compiler.source=17 -Dmaven.compiler.target=17
+
+      - name: Pruebas
+        run: mvn -B test
+
+      - name: Construir imagen
+        run: docker build -t yare-firma-service:ci .
+
+      - name: Humo de la imagen
+        run: |
+          docker run -d --name firma -e FIRMA_API_KEY=ci-api-key-ci-api-key-ci-api-key-0123 -p 8085:8085 yare-firma-service:ci
+          for i in $(seq 1 30); do
+            curl -fs http://127.0.0.1:8085/health && exit 0
+            sleep 2
+          done
+          docker logs firma
+          exit 1
