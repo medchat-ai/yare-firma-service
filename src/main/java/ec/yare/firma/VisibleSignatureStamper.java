@@ -46,9 +46,9 @@ import org.springframework.stereotype.Component;
  */
 @Component
 public class VisibleSignatureStamper {
-    static final float DEFAULT_WIDTH = 220f;
-    static final float DEFAULT_HEIGHT = 90f;
-    static final float DEFAULT_MARGIN_RIGHT = 36f;
+    static final float DEFAULT_WIDTH = 200f;
+    static final float DEFAULT_HEIGHT = 80f;
+    static final float DEFAULT_MARGIN_RIGHT = 42.5f;
     static final float DEFAULT_MARGIN_BOTTOM = 72f;
     static final int MAX_QR_CONTENT = 1000;
     private static final ZoneId ZONE = ZoneId.of("America/Guayaquil");
@@ -127,7 +127,7 @@ public class VisibleSignatureStamper {
         throws Exception {
         PdfFont regular = PdfFontFactory.createFont(StandardFonts.HELVETICA);
         PdfFont bold = PdfFontFactory.createFont(StandardFonts.HELVETICA_BOLD);
-        PdfCanvas canvas = new PdfCanvas(page.newContentStreamAfter(), page.getResources(), document);
+        PdfCanvas canvas = new PdfCanvas(page);
 
         canvas.saveState().setStrokeColor(ColorConstants.GRAY).setLineWidth(0.5f)
             .rectangle(box.getLeft(), box.getBottom(), box.getWidth(), box.getHeight()).stroke().restoreState();

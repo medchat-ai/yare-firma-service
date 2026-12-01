@@ -166,10 +166,10 @@ class SigningControllerTest {
         com.itextpdf.kernel.geom.Rectangle a4 = com.itextpdf.kernel.geom.PageSize.A4;
         com.itextpdf.kernel.geom.Rectangle box = VisibleSignatureStamper.resolveBox(
             new VisibleSignatureStamper.Spec("https://x.example/v/1", null, null, null, null, null), a4);
-        org.junit.jupiter.api.Assertions.assertEquals(a4.getRight() - 36f, box.getRight(), 0.01f);
+        org.junit.jupiter.api.Assertions.assertEquals(a4.        getRight() - 42.5f, box.getRight(), 0.01f);
         org.junit.jupiter.api.Assertions.assertEquals(72f, box.getBottom(), 0.01f);
-        org.junit.jupiter.api.Assertions.assertEquals(220f, box.getWidth(), 0.01f);
-        org.junit.jupiter.api.Assertions.assertEquals(90f, box.getHeight(), 0.01f);
+                org.junit.jupiter.api.Assertions.assertEquals(200f, box.getWidth(), 0.01f);
+                org.junit.jupiter.api.Assertions.assertEquals(80f, box.getHeight(), 0.01f);
     }
 
     @Test
