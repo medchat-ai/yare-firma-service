@@ -42,8 +42,24 @@ import org.springframework.stereotype.Service;
 @Service
 public class SigningService {
 
+    private final VisibleSignatureStamper stamper;
+
+    public SigningService(VisibleSignatureStamper stamper) {
+        this.stamper = stamper;
+    }
+
     public SignResult sign(byte[] pdf, byte[] pkcs12, char[] password) {
+        return sign(pdf, pkcs12, password, null);
+    }
+
+    public SignResult sign(byte[] pdf, byte[] pkcs12, char[] password, VisibleSignatureStamper.Spec visible) {
+        if (visible != null) {
+            stamper.validate(visible);
+        }
         Identity identity = loadIdentity(pkcs12, password);
+        if (visible != null) {
+            pdf = stamper.stamp(pdf, visible, commonName((X509Certificate) identity.chain()[0]));
+        }
         byte[] signedPdf;
         try {
             PrivateKeySigner keySigner = new PrivateKeySigner(identity.privateKey(), DigestAlgorithm.SHA256);
@@ -145,6 +161,20 @@ public class SigningService {
             throw new FirmaException(HttpStatus.UNPROCESSABLE_ENTITY, "invalid_certificate",
                 "No se pudo abrir el .p12: archivo inválido o clave incorrecta.");
         }
+    }
+
+    private static String commonName(X509Certificate certificate) {
+        try {
+            for (javax.naming.ldap.Rdn rdn : new javax.naming.ldap.LdapName(
+                certificate.getSubjectX500Principal().getName()).getRdns()) {
+                if ("CN".equalsIgnoreCase(rdn.getType())) {
+                    return rdn.getValue().toString();
+                }
+            }
+        } catch (javax.naming.InvalidNameException e) {
+            // se usa el subject completo
+        }
+        return certificate.getSubjectX500Principal().getName();
     }
 
     private record Identity(PrivateKey privateKey, Certificate[] chain) {

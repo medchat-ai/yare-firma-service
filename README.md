@@ -28,6 +28,16 @@ mvn spring-boot:run
 Por defecto escucha solo en `127.0.0.1:8085`. Use `SERVER_ADDRESS` y `PORT` para cambiarlo y
 exponga el servicio únicamente en la red interna, con HTTPS delante (proxy).
 
+### Docker
+
+El `Dockerfile` compila la librería de FirmaEC en una revisión fija (`FIRMADIGITAL_REV`) y el servicio,
+y genera una imagen con usuario sin privilegios y healthcheck sobre `/health`.
+
+```powershell
+docker build -t yare-firma-service .
+docker run --rm -e FIRMA_API_KEY='<clave de 32+ caracteres>' -p 8085:8085 yare-firma-service
+```
+
 ## Endpoints
 
 Todos requieren el encabezado `X-API-Key`, excepto `GET /health`.
@@ -40,6 +50,19 @@ Todos requieren el encabezado `X-API-Key`, excepto `GET /health`.
 
 Respuesta `200`: `{ "signedPdfBase64": "...", "signature": { ... } }`. El servicio verifica la firma
 generada antes de responder.
+
+**Firma visible con QR (opcional).** Agregue `visibleSignature` para dibujar, antes de firmar, un recuadro con
+el QR y el nombre del firmante (tomado del certificado). Al quedar dentro del documento, la firma lo cubre.
+
+```json
+{ "...": "...", "visibleSignature": { "qrContent": "https://<dominio>/verify/<id>" } }
+```
+
+- `qrContent` (obligatorio): URL `http(s)` de hasta 1000 caracteres. Use un identificador opaco, sin datos personales.
+- Sin posición, el recuadro va en la **última página**, abajo a la derecha: 36 pt desde el borde derecho,
+  72 pt desde el borde inferior, 220 × 90 pt. Los documentos deben dejar libre esa zona.
+- Opcionales: `page` (por defecto la última) y, juntos, `x`, `y`, `width`, `height` (en puntos, origen abajo a
+  la izquierda). Si faltan algunos, no son válidos o el recuadro sale de la página: `400 invalid_request`.
 
 ### `POST /verify`
 
